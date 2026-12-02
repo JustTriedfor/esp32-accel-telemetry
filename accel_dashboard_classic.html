@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e13">
+<title>ACCEL Telemetry</title>
+<style>
+:root{--bg:#0a0e13;--card:#111821;--line:#1d2733;--text:#d8e1ea;--mut:#7d8a99;--x:#ff5d6c;--y:#3ddc97;--z:#4da3ff;--m:#f5c542;--ok:#3ddc97;--warn:#f5a742;--bad:#ff5d6c;--mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(10,14,19,.92);backdrop-filter:blur(6px);z-index:2}
+.brand{font-family:var(--mono);font-weight:700;letter-spacing:.16em;font-size:13px;white-space:nowrap}
+.brand b{color:var(--m)}
+.pill{font-family:var(--mono);font-size:11px;letter-spacing:.1em;padding:3px 10px;border-radius:99px;border:1px solid currentColor;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.live{color:var(--ok)}.pill.live i{animation:pulse 1s infinite}
+.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}.pill.demo{color:#b48cff}
+@keyframes pulse{50%{opacity:.2}}
+.conn{display:flex;gap:8px}
+.conn[hidden]{display:none}
+.btn.pri{background:rgba(77,163,255,.14);border-color:#4da3ff;color:#cfe6ff}
+.btn.sm{padding:5px 11px;font-size:12px}
+.hstats{margin-left:auto;display:flex;gap:20px;font-family:var(--mono);font-size:12px;color:var(--mut);white-space:nowrap}
+.hstats b{color:var(--text);font-weight:600}
+main{padding:16px 18px 28px;display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr));max-width:1400px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.k{font-size:11px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase;font-family:var(--mono);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile{grid-column:span 3;position:relative;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.val{font-family:var(--mono);font-size:36px;font-weight:600;letter-spacing:-.02em;margin:6px 0 4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.val small{font-size:15px;color:var(--mut);margin-left:4px;font-weight:400}
+.mm{font-family:var(--mono);font-size:12px;color:var(--mut);display:flex;gap:16px}
+.mm b{color:var(--text);font-weight:500}
+.meter{height:4px;background:var(--line);border-radius:2px;margin-top:12px;position:relative}
+.meter span{position:absolute;top:0;bottom:0;background:var(--c);border-radius:2px}
+.meter.mid::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mut)}
+.clip{font-size:10px;padding:1px 6px;border-radius:4px;background:var(--bad);color:#000;font-weight:700;letter-spacing:.08em;visibility:hidden}
+.clip.on{visibility:visible}
+.chartc{grid-column:span 8}
+.attc{grid-column:span 4;display:flex;flex-direction:column}
+canvas{display:block;width:100%}
+#chart{height:340px;margin-top:10px}
+#att{width:100%;max-width:300px;aspect-ratio:1;margin:10px auto 0}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:6px;border:1px solid var(--line);color:var(--mut);cursor:pointer;user-select:none;background:none}
+.chip.on{color:var(--text);border-color:var(--c);box-shadow:inset 3px 0 0 var(--c)}
+.attread{display:flex;justify-content:space-around;font-family:var(--mono);margin-top:12px;color:var(--mut);font-size:11px;letter-spacing:.12em}
+.attread div{text-align:center}
+.attread b{display:block;font-size:22px;font-weight:600;color:var(--text);letter-spacing:0;font-variant-numeric:tabular-nums}
+.ctl{grid-column:span 12;display:flex;flex-wrap:wrap;gap:26px;align-items:flex-end}
+.grp{display:flex;flex-direction:column;gap:7px}
+.grp>.k{justify-content:flex-start}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--mut);font-family:var(--mono);font-size:13px;padding:7px 12px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#1b2633;color:var(--text)}
+.btn{background:#1b2633;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:13px;padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.rec{border-color:var(--bad);color:var(--bad)}
+.btn.rec.on{background:var(--bad);color:#000}
+.recinfo{font-family:var(--mono);font-size:12px;color:var(--mut);min-width:170px}
+.v3c{grid-column:span 8}
+.modc{grid-column:span 4;display:flex;flex-direction:column;gap:12px}
+#v3{height:420px;margin-top:10px;border-radius:8px;touch-action:none;cursor:grab;background:#0b0f14}
+#v3:active{cursor:grabbing}
+.v3hint{font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.m3name{color:var(--m);text-transform:none;letter-spacing:.04em}
+.mlist{flex:1;min-height:150px;max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.mitem{display:flex;justify-content:space-between;gap:10px;padding:8px 11px;font-family:var(--mono);font-size:12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.mitem:last-child{border-bottom:0}
+.mitem:hover{background:#151e29}
+.mitem.on{background:#1b2633;box-shadow:inset 3px 0 0 var(--m)}
+.mitem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mitem small{color:var(--mut);flex:none}
+.mempty{padding:14px 12px;font-size:12px;color:var(--mut);line-height:1.5}
+.tog{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--mut);cursor:pointer}
+.sel{background:#1b2633;color:var(--text);border:1px solid var(--line);border-radius:6px;font-family:var(--mono);font-size:13px;padding:5px 6px;cursor:pointer}
+.axinfo{font-family:var(--mono);font-size:12px;color:var(--mut)}
+.axinfo b{color:var(--text)}
+.tog input[type=color]{width:28px;height:22px;border:1px solid var(--line);border-radius:5px;background:none;padding:0;cursor:pointer}
+.m3stat{font-family:var(--mono);font-size:11px;color:var(--mut)}
+@media(max-width:980px){.v3c,.modc{grid-column:span 12}#v3{height:320px}}
+footer{grid-column:span 12;text-align:center;font-family:var(--mono);font-size:11px;color:var(--mut);opacity:.6;letter-spacing:.08em}
+@media(max-width:980px){.tile{grid-column:span 6}.chartc,.attc{grid-column:span 12}.hstats{display:none}.val{font-size:30px}#chart{height:260px}}
+</style>
+</head><body>
+<header>
+  <div class="brand">ACCEL<b>//</b>TELEMETRY</div>
+  <span id="pill" class="pill warn"><i></i><span>CONNECTING</span></span>
+  <div class="conn" id="conn" hidden>
+    <button class="btn pri sm" id="bleBtn">Connect Bluetooth</button>
+    <button class="btn sm" id="demoBtn">Demo</button>
+  </div>
+  <div class="hstats">
+    <span>RATE <b id="hRate">–</b> Hz</span>
+    <span>RANGE ±<b id="hRange">–</b> g</span>
+    <span>SAMPLES <b id="hN">0</b></span>
+    <span>DROPPED <b id="hDrop">0</b></span>
+    <span id="hLinkWrap" hidden>RADIO <b id="hLink">–</b></span>
+    <span id="hBatWrap" hidden>AIRFRAME <b id="hBat">–</b></span>
+  </div>
+</header>
+<main id="main">
+  <section class="card chartc">
+    <div class="k"><span>Acceleration</span>
+      <div class="legend" id="legend"></div>
+    </div>
+    <canvas id="chart"></canvas>
+  </section>
+  <section class="card attc">
+    <div class="k"><span>Attitude</span><span id="lvlTag"></span></div>
+    <canvas id="att"></canvas>
+    <div class="attread"><div>PITCH<b id="aP">–</b></div><div>ROLL<b id="aR">–</b></div></div>
+  </section>
+  <section class="card v3c">
+    <div class="k"><span>3D view</span><span class="m3name" id="m3name"></span></div>
+    <canvas id="v3"></canvas>
+    <div class="v3hint"><span>drag to orbit · scroll / pinch to zoom · double-click to reset view</span><span>heading (yaw) isn't measured by an accelerometer</span></div>
+  </section>
+  <section class="card modc">
+    <div class="k"><span>Models</span><span id="m3folder" style="text-transform:none"></span></div>
+    <div class="row">
+      <button class="btn pri sm" id="m3open">Open models folder</button>
+      <label class="btn sm">Add .obj file<input type="file" id="m3file" accept=".obj" multiple hidden></label>
+      <input type="file" id="m3dir" webkitdirectory hidden>
+    </div>
+    <div class="mlist" id="m3list"></div>
+    <div class="grp"><div class="k">Fit model to sensor</div>
+      <div class="row"><button class="btn sm" data-ax="0">X +90°</button><button class="btn sm" data-ax="1">Y +90°</button><button class="btn sm" data-ax="2">Z +90°</button><button class="btn sm" id="m3rst">Reset</button></div></div>
+    <div class="row" style="gap:16px">
+      <label class="tog"><input type="checkbox" id="m3axes" checked> sensor axes</label>
+      <label class="tog"><input type="checkbox" id="m3grid" checked> grid</label>
+      <label class="tog">colour <input type="color" id="m3col" value="#c9d4e0"></label>
+    </div>
+    <div class="m3stat" id="m3stat"></div>
+  </section>
+  <section class="card ctl">
+    <div class="grp"><div class="k">Range</div>
+      <div class="seg" id="segRange"><button data-v="2">±2g</button><button data-v="4">±4g</button><button data-v="8">±8g</button><button data-v="16">±16g</button></div></div>
+    <div class="grp"><div class="k">Window</div>
+      <div class="seg" id="segWin"><button data-v="5">5s</button><button data-v="10" class="on">10s</button><button data-v="30">30s</button></div></div>
+    <div class="grp"><div class="k">Mounting <span class="axinfo" id="axState"></span></div>
+      <div class="row">
+        <label class="tog">forward <select class="sel" id="axF"></select></label>
+        <label class="tog">up <select class="sel" id="axU"></select></label>
+        <span class="axinfo">right = <b id="axR">–</b></span>
+        <button class="btn sm pri" id="axApply">Apply</button>
+      </div>
+      <div class="row">
+        <button class="btn sm" id="axDetU" title="Hold the airframe level, the way it sits normally, then click">Detect up</button>
+        <button class="btn sm" id="axDetF" title="Tip the nose up about 30-45 degrees and hold it, then click">Detect forward</button>
+        <span class="axinfo" id="axMsg"></span>
+      </div></div>
+    <div class="grp"><div class="k">Attitude</div>
+      <div class="row"><button class="btn" id="lvl">Level here</button><button class="btn" id="lvlClr">Clear</button></div></div>
+    <div class="grp"><div class="k">Peaks</div>
+      <div class="row"><button class="btn" id="rst">Reset peaks</button></div></div>
+    <div class="grp"><div class="k">Recording</div>
+      <div class="row"><button class="btn rec" id="rec">● REC</button><button class="btn" id="dl" disabled>Download CSV</button><span class="recinfo" id="recInfo">not recording</span></div></div>
+  </section>
+  <footer>ESP32-WROOM · LIS2DH12 · Wi-Fi 192.168.4.1 · Bluetooth via Chrome/Edge</footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const AX=[{k:'X',n:'X · forward',c:'--x'},{k:'Y',n:'Y · right',c:'--y'},{k:'Z',n:'Z · up',c:'--z'},{k:'M',n:'|a| total',c:'--m'}];
+const COL=['#ff5d6c','#3ddc97','#4da3ff','#f5c542'];
+const MONO=getComputedStyle(document.documentElement).getPropertyValue('--mono');
+
+// ---------- build tiles + legend ----------
+$('main').insertAdjacentHTML('afterbegin',AX.map((a,i)=>`
+<section class="card tile" style="--c:var(${a.c})">
+  <div class="k"><span>${a.n}</span><span class="clip" id="clip${a.k}">CLIP</span></div>
+  <div class="val"><span id="v${a.k}">–</span><small>g</small></div>
+  <div class="mm">${i<3?`<span>MIN <b id="mn${a.k}">–</b></span><span>MAX <b id="mx${a.k}">–</b></span>`
+                       :`<span>PEAK <b id="pk">–</b></span><span>NET <b id="net">–</b></span>`}</div>
+  <div class="meter ${i<3?'mid':''}"><span id="bar${a.k}"></span></div>
+</section>`).join(''));
+$('legend').innerHTML=AX.map((a,i)=>`<button class="chip${i<3?' on':''}" data-i="${i}" style="--c:var(${a.c})">${a.k==='M'?'|a|':a.k}</button>`).join('');
+
+// ---------- sample store ----------
+const CAP=1<<15;                        // ~160 s at 200 Hz
+const T=new Float64Array(CAP), D=[0,1,2,3].map(()=>new Float32Array(CAP));
+let head=0,count=0;
+const S={range:0,rate:0,peak:0,n:0,drops:0,expect:-1,lastRx:0,tOff:0,lastRaw:-1,
+  min:[1/0,1/0,1/0],max:[-1/0,-1/0,-1/0],cur:[0,0,0,0],win:10,show:[1,1,1,0],
+  att:[0,0,1],pitch:0,roll:0,p0:+localStorage.p0||0,r0:+localStorage.r0||0,clipT:[-1e9,-1e9,-1e9,-1e9]};
+let ws=null,demo=false,rec=null,lastRec=null;
+
+function clearData(){head=count=0;S.tOff=0;S.lastRaw=-1;S.expect=-1;resetMinMax();}
+function resetMinMax(){S.min=[1/0,1/0,1/0];S.max=[-1/0,-1/0,-1/0];}
+
+function ingest(idx,t0us,dtus,arr,n,range,rate,peak){
+  S.range=range;S.rate=rate;S.peak=peak/1000;S.lastRx=performance.now();
+  if(S.expect>=0&&idx<S.expect)clearData();            // device restarted
+  if(S.expect>=0&&idx>S.expect)S.drops+=idx-S.expect;
+  S.expect=idx+n;
+  const raw=t0us/1e6;
+  if(S.lastRaw>=0&&raw<S.lastRaw-1)S.tOff+=4294.967296;  // micros() wrapped
+  S.lastRaw=raw;
+  const dt=(dtus||1e6/(rate||200))/1e6;
+  for(let i=0;i<n;i++){
+    const t=S.tOff+raw+i*dt,x=arr[i*3]/1000,y=arr[i*3+1]/1000,z=arr[i*3+2]/1000,m=Math.hypot(x,y,z);
+    T[head]=t;D[0][head]=x;D[1][head]=y;D[2][head]=z;D[3][head]=m;
+    head=(head+1)&(CAP-1);if(count<CAP)count++;
+    const v=[x,y,z];
+    for(let a=0;a<3;a++){if(v[a]<S.min[a])S.min[a]=v[a];if(v[a]>S.max[a])S.max[a]=v[a];}
+    S.cur=[x,y,z,m];S.n++;
+    if(rec){
+      if(rec.t0===null)rec.t0=t;
+      rec.rows.push((t-rec.t0).toFixed(4)+','+x.toFixed(3)+','+y.toFixed(3)+','+z.toFixed(3));
+      if(rec.rows.length>=400000)stopRec();
+    }
+  }
+}
+
+// ---------- connections: Wi-Fi (page served by the ESP32) or Bluetooth (page opened as a file) ----------
+// Both carry the same binary frame:
+// u8 type=1 | u8 range | u16 rate | u32 index | u32 t0_us | u16 dt_us | u16 n | u16 peak_mg | n x 3 x i16
+const SVC='a5c0e1a0-7b1d-4c3a-9b1e-acce1e000001',DCH='a5c0e1a0-7b1d-4c3a-9b1e-acce1e000002',CCH='a5c0e1a0-7b1d-4c3a-9b1e-acce1e000003';
+let mode='none',bleDev=null,bleCmd=null,bleUp=false,bleBusy=false;
+function onFrame(buf){
+  const v=new DataView(buf);
+  if(v.byteLength>=15&&v.getUint8(0)===3&&v.getUint8(1)===0xB1){   // raw airframe status packet
+    S.axF=v.getUint8(13);S.axU=v.getUint8(14);S.axAt=performance.now();return;}
+  if(v.byteLength>=12&&v.getUint8(0)===2){                 // radio link status (ground station)
+    S.link={up:!!v.getUint8(1),q:v.getUint16(2,true)/10,bat:v.getUint16(4,true)/1000,at:performance.now()};return;}
+  if(v.byteLength<18||v.getUint8(0)!==1)return;
+  const n=v.getUint16(14,true);
+  if(v.byteLength<18+n*6)return;
+  ingest(v.getUint32(4,true),v.getUint32(8,true),v.getUint16(12,true),
+         new Int16Array(buf,18,n*3),n,v.getUint8(1),v.getUint16(2,true),v.getUint16(16,true));
+}
+function connectWs(){
+  mode='ws';
+  ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType='arraybuffer';
+  ws.onmessage=e=>{if(typeof e.data!=='string')onFrame(e.data);};
+  ws.onclose=()=>{ws=null;setTimeout(connectWs,1000);};
+  ws.onerror=()=>{try{ws.close();}catch(_){}};
+}
+async function connectBle(){
+  if(!navigator.bluetooth){
+    alert('This browser has no Web Bluetooth.\nOpen this file in Chrome or Edge on a PC with Bluetooth turned on.');return;}
+  let dev;
+  try{dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ACCEL'}],optionalServices:[SVC]});}
+  catch(e){return;}                                        // chooser cancelled
+  if(bleDev&&bleDev!==dev&&bleDev.gatt.connected)bleDev.gatt.disconnect();
+  stopDemo();clearData();S.n=0;S.drops=0;
+  mode='ble';bleDev=dev;
+  dev.addEventListener('gattserverdisconnected',()=>{if(bleDev===dev){bleUp=false;bleCmd=null;setTimeout(bleAttach,800);}});
+  bleAttach();
+}
+async function bleAttach(){
+  if(mode!=='ble'||!bleDev||bleBusy||bleDev.gatt.connected&&bleUp)return;
+  bleBusy=true;
+  try{
+    const srv=await bleDev.gatt.connect(),s=await srv.getPrimaryService(SVC);
+    const d=await s.getCharacteristic(DCH);bleCmd=await s.getCharacteristic(CCH);
+    d.addEventListener('characteristicvaluechanged',e=>{
+      const dv=e.target.value;onFrame(dv.buffer.slice(dv.byteOffset,dv.byteOffset+dv.byteLength));});
+    await d.startNotifications();
+    bleUp=true;S.expect=-1;
+  }catch(e){bleUp=false;setTimeout(bleAttach,2000);}
+  bleBusy=false;
+}
+function send(c){
+  if(mode==='demo')return demoCmd(c);
+  if(mode==='ble'){if(bleCmd)bleCmd.writeValue(new TextEncoder().encode(c)).catch(()=>{});return;}
+  if(ws&&ws.readyState===1)ws.send(c);
+}
+
+// ---------- demo mode (Demo button, or ?demo) ----------
+let dRange=8,dPeak=0,demoTimer=0;
+function demoCmd(c){
+  if(c==='reset')dPeak=0;else if(c.startsWith('range:'))dRange=+c.slice(6);
+  else if(c.startsWith('axes:')){const[f,u]=c.slice(5).split(',');S.axF=AXN.indexOf(f);S.axU=AXN.indexOf(u);S.axAt=performance.now();}
+}
+function stopDemo(){if(demoTimer){clearInterval(demoTimer);demoTimer=0;}demo=false;}
+function startDemo(){
+  if(bleDev&&bleDev.gatt.connected)bleDev.gatt.disconnect();
+  bleDev=null;bleUp=false;clearData();S.n=0;S.drops=0;
+  mode='demo';demo=true;let idx=0,t=0;const rate=200;
+  demoTimer=setInterval(()=>{
+    const n=8,arr=new Int16Array(n*3);
+    for(let i=0;i<n;i++){
+      const tt=t+i/rate,p=.35*Math.sin(tt*.6),r=.55*Math.sin(tt*.37+1);
+      const vib=.025*Math.sin(tt*90)+(Math.random()-.5)*.02;
+      const ph=tt%8,kick=ph<.25?3.2*Math.sin(ph/.25*Math.PI):0;
+      const g=[Math.sin(p)+vib+kick*.3,-Math.cos(p)*Math.sin(r)+vib,Math.cos(p)*Math.cos(r)+vib+kick];
+      for(let a=0;a<3;a++)arr[i*3+a]=Math.max(-dRange,Math.min(dRange,g[a]))*1000;
+      dPeak=Math.max(dPeak,Math.hypot(arr[i*3],arr[i*3+1],arr[i*3+2]));
+    }
+    if(S.axF===undefined){S.axF=1;S.axU=4;}S.axAt=performance.now();   // demo pretends to be an airframe
+    ingest(idx,Math.round(t*1e6),5000,arr,n,dRange,rate,Math.round(dPeak));
+    idx+=n;t+=n/rate;
+  },40);
+}
+
+// ---------- drawing ----------
+function fit(c){
+  const r=c.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);return[g,r.width,r.height];
+}
+function niceStep(span,target){const raw=span/target,p=10**Math.floor(Math.log10(raw)),n=raw/p;return(n<1.5?1:n<3?2:n<7?5:10)*p;}
+
+function drawChart(){
+  const[g,w,h]=fit($('chart'));g.clearRect(0,0,w,h);
+  const L=50,R=10,Tp=8,B=22,pw=w-L-R,ph=h-Tp-B;
+  g.font='11px '+MONO;
+  if(!count){g.fillStyle='#7d8a99';g.textAlign='center';
+    g.fillText(mode==='none'?'Click “Connect Bluetooth” and choose ACCEL-xxxx':'waiting for data…',w/2,h/2);return;}
+  const newest=(head-1+CAP)&(CAP-1),tEnd=T[newest],tStart=tEnd-S.win;
+  let k=0;while(k<count-1&&T[(newest-k-1+CAP)&(CAP-1)]>=tStart)k++;
+  const first=(newest-k+CAP)&(CAP-1),nVis=k+1;
+  let lo=1/0,hi=-1/0;
+  for(let s=0;s<4;s++){if(!S.show[s])continue;const A=D[s];
+    for(let i=0;i<nVis;i++){const v=A[(first+i)&(CAP-1)];if(v<lo)lo=v;if(v>hi)hi=v;}}
+  if(!isFinite(lo)){lo=-1;hi=1;}
+  if(hi-lo<.5){const m=(hi+lo)/2;lo=m-.25;hi=m+.25;}
+  const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
+  const step=niceStep(hi-lo,5);
+  const Y=v=>Tp+ph-(v-lo)/(hi-lo)*ph,X=t=>L+(t-tStart)/S.win*pw;
+  g.lineWidth=1;g.textAlign='right';g.textBaseline='middle';
+  for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step){
+    const y=Math.round(Y(v))+.5,zero=Math.abs(v)<1e-9;
+    g.strokeStyle=zero?'#2f3d4d':'#18212b';g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();
+    g.fillStyle='#7d8a99';g.fillText((zero?0:v).toFixed(step<.1?2:1),L-8,y);
+  }
+  const ts=S.win<=5?1:S.win<=10?2:5;g.textAlign='center';g.textBaseline='top';
+  for(let s=0;s<=S.win;s+=ts){
+    const x=Math.round(L+pw-s/S.win*pw)+.5;
+    g.strokeStyle='#18212b';g.beginPath();g.moveTo(x,Tp);g.lineTo(x,Tp+ph);g.stroke();
+    g.fillStyle='#7d8a99';g.fillText(s?'-'+s+'s':'now',Math.min(x,w-R-12),Tp+ph+6);
+  }
+  g.save();g.beginPath();g.rect(L,Tp,pw,ph);g.clip();
+  // clip limits
+  g.setLineDash([4,4]);g.strokeStyle='rgba(255,93,108,.55)';
+  for(const r of[S.range,-S.range])if(r>lo&&r<hi){const y=Math.round(Y(r))+.5;g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();}
+  g.setLineDash([]);g.lineWidth=1.6;g.lineJoin='round';
+  for(let s=0;s<4;s++){if(!S.show[s])continue;
+    g.strokeStyle=COL[s];g.beginPath();const A=D[s];
+    for(let i=0;i<nVis;i++){const j=(first+i)&(CAP-1),x=X(T[j]),y=Y(A[j]);i?g.lineTo(x,y):g.moveTo(x,y);}
+    g.stroke();}
+  g.restore();
+}
+
+function drawAtt(){
+  const[g,w,h]=fit($('att'));g.clearRect(0,0,w,h);
+  const r=Math.min(w,h)/2-4,cx=w/2,cy=h/2,rad=Math.PI/180;
+  const[x,y,z]=S.att;
+  // body axes: X forward, Y right, Z up. Nose up = +pitch, right wing down = +roll.
+  const rawP=Math.atan2(x,Math.hypot(y,z))/rad,rawR=Math.atan2(-y,z)/rad;
+  let pitch=rawP-S.p0,roll=rawR-S.r0;roll=((roll+540)%360)-180;
+  S.rawP=rawP;S.rawR=rawR;S.pitch=pitch;S.roll=roll;
+  const ppd=r/40,off=Math.max(-2*r,Math.min(2*r,pitch*ppd));
+  g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();g.translate(cx,cy);g.rotate(-roll*rad);
+  let gr=g.createLinearGradient(0,-r*1.5+off,0,off);gr.addColorStop(0,'#0b2c52');gr.addColorStop(1,'#2a6fb5');
+  g.fillStyle=gr;g.fillRect(-2*r,-3*r+off,4*r,3*r);
+  gr=g.createLinearGradient(0,off,0,off+r*1.5);gr.addColorStop(0,'#6a4524');gr.addColorStop(1,'#2a1a0c');
+  g.fillStyle=gr;g.fillRect(-2*r,off,4*r,3*r);
+  g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(-2*r,off);g.lineTo(2*r,off);g.stroke();
+  g.lineWidth=1.2;g.fillStyle='#fff';g.font='10px '+MONO;g.textBaseline='middle';
+  for(let p=-60;p<=60;p+=10){if(!p)continue;const yy=off-p*ppd;if(Math.abs(yy)>r*.85)continue;
+    const half=(p%20===0?.26:.14)*r;g.beginPath();g.moveTo(-half,yy);g.lineTo(half,yy);g.stroke();
+    if(p%20===0){g.textAlign='left';g.fillText(Math.abs(p),half+5,yy);g.textAlign='right';g.fillText(Math.abs(p),-half-5,yy);}}
+  g.restore();
+  g.save();g.translate(cx,cy);g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.5;
+  for(const a of[-60,-45,-30,-20,-10,0,10,20,30,45,60]){const an=(a-90)*rad,l=a%30===0?12:7;
+    g.beginPath();g.moveTo(Math.cos(an)*(r-3),Math.sin(an)*(r-3));g.lineTo(Math.cos(an)*(r-3-l),Math.sin(an)*(r-3-l));g.stroke();}
+  g.rotate(-roll*rad);g.fillStyle='#f5c542';g.beginPath();g.moveTo(0,-r+18);g.lineTo(-7,-r+29);g.lineTo(7,-r+29);g.closePath();g.fill();
+  g.restore();
+  g.save();g.translate(cx,cy);g.strokeStyle='#f5c542';g.lineWidth=4;g.lineCap='round';g.lineJoin='round';
+  g.beginPath();g.moveTo(-r*.55,0);g.lineTo(-r*.2,0);g.lineTo(-r*.1,r*.09);g.moveTo(r*.55,0);g.lineTo(r*.2,0);g.lineTo(r*.1,r*.09);g.stroke();
+  g.fillStyle='#f5c542';g.beginPath();g.arc(0,0,4,0,7);g.fill();g.restore();
+  g.strokeStyle='#2a3644';g.lineWidth=3;g.beginPath();g.arc(cx,cy,r,0,7);g.stroke();
+}
+
+// ---------- text ----------
+const sg=(v,d=3)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
+function setPill(cls,txt){const p=$('pill');p.className='pill '+cls;p.lastChild.textContent=txt;}
+function fmtT(s){const m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0');}
+function updateText(now){
+  const fresh=now-S.lastRx<1000;
+  const L=S.link&&now-S.link.at<3000?S.link:null,noSig=L&&!L.up;
+  if(mode==='demo')setPill('demo','DEMO DATA');
+  else if(noSig&&(mode==='ble'?bleUp:ws&&ws.readyState===1))setPill('warn','NO SIGNAL FROM AIRFRAME');
+  else if(mode==='ble')bleUp?(fresh?setPill('live','LIVE · BLUETOOTH'):setPill('warn','NO DATA')):setPill('warn','RECONNECTING…');
+  else if(mode==='ws')ws&&ws.readyState===1?(fresh?setPill('live','LIVE · WI-FI'):setPill('warn','NO DATA')):setPill('bad','OFFLINE');
+  else setPill('bad','NOT CONNECTED');
+  $('bleBtn').textContent=mode==='ble'?'Reconnect…':'Connect Bluetooth';
+  const rg=S.range||8;
+  for(let a=0;a<4;a++){
+    const k=AX[a].k,v=S.cur[a];
+    if(!S.n)continue;
+    $('v'+k).textContent=a<3?sg(v):v.toFixed(3);
+    if(Math.abs(v)>=rg*.97)S.clipT[a]=now;
+    $('clip'+k).classList.toggle('on',now-S.clipT[a]<1500);
+    const bar=$('bar'+k);
+    if(a<3){const f=Math.max(-1,Math.min(1,v/rg))*50;bar.style.left=(f>=0?50:50+f)+'%';bar.style.width=Math.abs(f)+'%';}
+    else{bar.style.left='0';bar.style.width=Math.min(100,v/rg*100)+'%';}
+    if(a<3&&isFinite(S.min[a])){$('mn'+k).textContent=sg(S.min[a],2);$('mx'+k).textContent=sg(S.max[a],2);}
+  }
+  if(S.n){$('pk').textContent=S.peak.toFixed(2);$('net').textContent=sg(S.cur[3]-1,2);}
+  $('hRate').textContent=S.rate||'–';$('hRange').textContent=S.range||'–';
+  $('hN').textContent=S.n.toLocaleString();
+  $('hLinkWrap').hidden=$('hBatWrap').hidden=!L;
+  if(L){$('hLink').textContent=L.up?(L.q>100?'direct (no radio)':L.q.toFixed(1)+'%'):'lost';$('hBat').textContent=L.bat?L.bat.toFixed(2)+' V':'n/a';}$('hDrop').textContent=S.drops.toLocaleString();
+  for(const b of $('segRange').children)b.classList.toggle('on',+b.dataset.v===S.range);
+  $('aP').textContent=S.n?sg(S.pitch,1)+'°':'–';$('aR').textContent=S.n?sg(S.roll,1)+'°':'–';
+  $('lvlTag').textContent=S.p0||S.r0?'LEVELLED':'';
+  axUpdate(now);
+  const rb=$('rec');rb.classList.toggle('on',!!rec);rb.textContent=rec?'■ STOP':'● REC';
+  $('recInfo').textContent=rec?`${fmtT((Date.now()-rec.start)/1000)} · ${rec.rows.length.toLocaleString()} samples`
+    :lastRec?`last: ${fmtT(lastRec.dur)} · ${lastRec.rows.length.toLocaleString()} samples`:'not recording';
+}
+
+// ---------- controls ----------
+$('legend').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i;S.show[i]^=1;b.classList.toggle('on',!!S.show[i]);};
+$('segRange').onclick=e=>{const b=e.target.closest('button');if(b)send('range:'+b.dataset.v);};
+$('segWin').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.win=+b.dataset.v;for(const c of $('segWin').children)c.classList.toggle('on',c===b);};
+$('lvl').onclick=()=>{S.p0=S.rawP||0;S.r0=S.rawR||0;localStorage.p0=S.p0;localStorage.r0=S.r0;};
+$('lvlClr').onclick=()=>{S.p0=S.r0=0;localStorage.p0=0;localStorage.r0=0;};
+
+// ---------- mounting: which sensor axis points forward / up ----------
+// codes 0..5 = +X -X +Y -Y +Z -Z. The airframe converts to body axes (X fwd, Y right, Z up).
+const AXN=['+X','-X','+Y','-Y','+Z','-Z'];
+const axVec=c=>{const v=[0,0,0];v[c>>1]=c&1?-1:1;return v;};
+const vecAx=v=>{let i=0;for(let k=1;k<3;k++)if(Math.abs(v[k])>Math.abs(v[i]))i=k;return i*2+(v[i]<0?1:0);};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+for(const id of['axF','axU'])$(id).innerHTML=AXN.map((n,i)=>`<option value="${i}">sensor ${n}</option>`).join('');
+let axEdited=false;
+function axRefresh(){
+  const f=+$('axF').value,u=+$('axU').value,ok=(f>>1)!==(u>>1);
+  $('axR').textContent=ok?'sensor '+AXN[vecAx(cross(axVec(f),axVec(u)))]:'(pick different axes)';
+  $('axApply').disabled=!ok||(f===S.axF&&u===S.axU);
+}
+['axF','axU'].forEach(id=>$(id).onchange=()=>{axEdited=true;axRefresh();});
+$('axApply').onclick=()=>{
+  const f=+$('axF').value,u=+$('axU').value;if((f>>1)===(u>>1))return;
+  send(`axes:${AXN[f]},${AXN[u]}`);axEdited=false;
+  S.p0=S.r0=0;localStorage.p0=0;localStorage.r0=0;            // old "level" offsets no longer apply
+  $('axMsg').textContent='sent - waiting for the airframe…';
+};
+// average of the last ~0.5 s of body-axis samples, turned back into SENSOR axes
+function recentSensorVec(){
+  if(count<20||S.axF===undefined)return null;
+  const n=Math.min(100,count),b=[0,0,0];
+  for(let i=1;i<=n;i++){const j=(head-i+CAP)&(CAP-1);b[0]+=D[0][j];b[1]+=D[1][j];b[2]+=D[2][j];}
+  b[0]/=n;b[1]/=n;b[2]/=n;
+  const F=axVec(S.axF),U=axVec(S.axU),R=cross(F,U);        // body = [F;R;U] * sensor
+  return[0,1,2].map(k=>F[k]*b[0]+R[k]*b[1]+U[k]*b[2]);    // sensor = transpose * body
+}
+$('axDetU').onclick=()=>{
+  const v=recentSensorVec();if(!v){$('axMsg').textContent='no data yet';return;}
+  const u=vecAx(v);let f=+$('axF').value;
+  if((f>>1)===(u>>1))f=[0,2,4].find(c=>(c>>1)!==(u>>1));   // keep forward perpendicular
+  $('axU').value=u;$('axF').value=f;axEdited=true;axRefresh();
+  $('axMsg').textContent=`up looks like sensor ${AXN[u]} - now tip the nose up and click Detect forward`;
+};
+$('axDetF').onclick=()=>{
+  const v=recentSensorVec();if(!v){$('axMsg').textContent='no data yet';return;}
+  const u=+$('axU').value,ui=u>>1;v[ui]=0;                    // remove the "up" part
+  if(Math.hypot(...v)<.25){$('axMsg').textContent='tip the nose up more (30-45°) and try again';return;}
+  const f=vecAx(v);$('axF').value=f;axEdited=true;axRefresh();
+  $('axMsg').textContent=`forward looks like sensor ${AXN[f]} - press Apply`;
+};
+function axUpdate(now){
+  const known=S.axF!==undefined&&now-(S.axAt||0)<5000;
+  $('axState').textContent=known?`· now fwd ${AXN[S.axF]} · up ${AXN[S.axU]}`:'· (waiting for airframe)';
+  if(known&&!axEdited&&document.activeElement!==$('axF')&&document.activeElement!==$('axU')){
+    $('axF').value=S.axF;$('axU').value=S.axU;
+    if($('axMsg').textContent.startsWith('sent'))$('axMsg').textContent='applied ✓';
+  }
+  axRefresh();
+}
+$('rst').onclick=()=>{send('reset');resetMinMax();S.clipT=[-1e9,-1e9,-1e9,-1e9];};
+function stopRec(){rec.dur=(Date.now()-rec.start)/1000;lastRec=rec;rec=null;$('dl').disabled=false;}
+$('rec').onclick=()=>{if(rec)stopRec();else rec={rows:[],t0:null,start:Date.now(),range:S.range,rate:S.rate};};
+$('dl').onclick=()=>{
+  if(!lastRec)return;
+  const d=new Date(lastRec.start),stamp=d.toISOString().slice(0,19).replace(/[:T]/g,'-');
+  const txt=`# ACCEL recording ${d.toISOString()} range=±${lastRec.range}g rate=${lastRec.rate}Hz\n# axes: X forward, Y right, Z up (mounting forward=${AXN[S.axF]||'?'} up=${AXN[S.axU]||'?'})\nt_s,x_g,y_g,z_g\n`+lastRec.rows.join('\n')+'\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));
+  a.download=`accel_${stamp}.csv`;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+
+// ---------- 3D view (WebGL, no libraries) ----------
+// World: +Y up, -Z forward, +X right. The model is tilted by the measured pitch/roll.
+const V3={gl:null,mesh:null,line:null,pb:null,nb:null,count:0,center:[0,0,0],scale:1,
+  yaw:.75,pit:.38,dist:3.6,off:[0,0,0],name:'',col:[.79,.83,.88],axes:true,grid:true,gb:null,gn:0,ab:null};
+const I4=()=>{const m=new Float32Array(16);m[0]=m[5]=m[10]=m[15]=1;return m;};
+function mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s;}return o;}
+function rX(t){const c=Math.cos(t),s=Math.sin(t),m=I4();m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m;}
+function rY(t){const c=Math.cos(t),s=Math.sin(t),m=I4();m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m;}
+function rZ(t){const c=Math.cos(t),s=Math.sin(t),m=I4();m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m;}
+function sc(s){const m=I4();m[0]=m[5]=m[10]=s;return m;}
+function tr(x,y,z){const m=I4();m[12]=x;m[13]=y;m[14]=z;return m;}
+function persp(fy,a,n,f){const t=1/Math.tan(fy/2),m=new Float32Array(16);m[0]=t/a;m[5]=t;m[10]=(f+n)/(n-f);m[11]=-1;m[14]=2*f*n/(n-f);return m;}
+function lookAt(e,c,u){
+  let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]],l=Math.hypot(...z);z=z.map(v=>v/l);
+  let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);
+  const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+  const d=(a)=>-(a[0]*e[0]+a[1]*e[1]+a[2]*e[2]);
+  return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,d(x),d(y),d(z),1]);
+}
+function shader(gl,vs,fs){
+  const p=gl.createProgram();
+  for(const[t,src]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+    const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);gl.attachShader(p,s);}
+  gl.linkProgram(p);return p;
+}
+function init3D(){
+  const gl=$('v3').getContext('webgl',{antialias:true});
+  if(!gl){$('m3stat').textContent='WebGL is not available in this browser';return;}
+  V3.gl=gl;
+  V3.mesh=shader(gl,
+   `attribute vec3 p;attribute vec3 n;uniform mat4 uM,uVP;uniform mat3 uN;varying vec3 vN,vW;
+    void main(){vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=uN*n;gl_Position=uVP*w;}`,
+   `precision mediump float;uniform vec3 uCol,uEye;varying vec3 vN,vW;
+    void main(){vec3 N=normalize(vN),V=normalize(uEye-vW);if(dot(N,V)<0.)N=-N;
+     vec3 L1=normalize(vec3(.5,.9,.6)),L2=normalize(vec3(-.7,.25,-.5));
+     float d1=max(dot(N,L1),0.),d2=max(dot(N,L2),0.);
+     float sp=pow(max(dot(N,normalize(L1+V)),0.),40.),rim=pow(1.-max(dot(N,V),0.),3.);
+     gl_FragColor=vec4(uCol*(.16+.72*d1+.22*d2)+vec3(.3)*sp+vec3(.3,.55,1.)*rim*.35,1.);}`);
+  V3.line=shader(gl,`attribute vec3 p;uniform mat4 uMVP;void main(){gl_Position=uMVP*vec4(p,1.);}`,
+   `precision mediump float;uniform vec4 uC;void main(){gl_FragColor=uC;}`);
+  const g=[];for(let i=-8;i<=8;i++){const v=i*.25;g.push(-2,-1.2,v,2,-1.2,v,v,-1.2,-2,v,-1.2,2);}
+  V3.gb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,V3.gb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g),gl.STATIC_DRAW);V3.gn=g.length/3;
+  V3.ab=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,V3.ab);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,0,1.5,0,0, 0,0,0,0,1.5,0, 0,0,0,0,0,1.5]),gl.STATIC_DRAW);
+  V3.pb=gl.createBuffer();V3.nb=gl.createBuffer();
+  // orbit / zoom
+  const c=$('v3');let drag=null;const pts=new Map();
+  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);drag=[e.clientX,e.clientY];});
+  c.addEventListener('pointermove',e=>{
+    if(!pts.has(e.pointerId))return;
+    if(pts.size===2){const[a,b]=[...pts.values()],d0=Math.hypot(a[0]-b[0],a[1]-b[1]);
+      pts.set(e.pointerId,[e.clientX,e.clientY]);const[a2,b2]=[...pts.values()],d1=Math.hypot(a2[0]-b2[0],a2[1]-b2[1]);
+      V3.dist=Math.max(1.6,Math.min(12,V3.dist*d0/(d1||1)));return;}
+    pts.set(e.pointerId,[e.clientX,e.clientY]);
+    V3.yaw-=(e.clientX-drag[0])*.008;V3.pit=Math.max(-1.3,Math.min(1.45,V3.pit+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];});
+  const up=e=>{pts.delete(e.pointerId);const r=[...pts.values()][0];drag=r||null;};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  c.addEventListener('wheel',e=>{e.preventDefault();V3.dist=Math.max(1.6,Math.min(12,V3.dist*(1+e.deltaY*.0012)));},{passive:false});
+  c.addEventListener('dblclick',()=>{V3.yaw=.75;V3.pit=.38;V3.dist=3.6;});
+}
+
+// OBJ -> flat arrays of triangle positions + normals (polygons are fan-triangulated)
+function parseOBJ(txt){
+  const v=[],vn=[],P=[],N=[];
+  const ix=(s,len)=>{const i=parseInt(s,10);return isNaN(i)?-1:i<0?len+i:i-1;};
+  for(const raw of txt.split('\n')){
+    const l=raw.trim();
+    if(l.startsWith('v ')){const p=l.split(/\s+/);v.push([+p[1],+p[2],+p[3]]);}
+    else if(l.startsWith('vn ')){const p=l.split(/\s+/);vn.push([+p[1],+p[2],+p[3]]);}
+    else if(l.startsWith('f ')){
+      const c=l.split(/\s+/).slice(1).map(t=>{const s=t.split('/');return[ix(s[0],v.length),s.length>2?ix(s[2],vn.length):-1];});
+      for(let k=1;k+1<c.length;k++){
+        const tri=[c[0],c[k],c[k+1]],q=tri.map(t=>v[t[0]]);
+        if(q.some(x=>!x))continue;
+        let n=null;
+        if(tri.some(t=>t[1]<0||!vn[t[1]])){
+          const a=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],b=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
+          n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+        for(let j=0;j<3;j++){P.push(...q[j]);N.push(...(n||vn[tri[j][1]]));}
+      }
+    }
+  }
+  return[new Float32Array(P),new Float32Array(N)];
+}
+function boardMesh(){
+  const P=[],N=[];
+  const box=(cx,cy,cz,sx,sy,sz)=>{
+    const F=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],
+             [[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]];
+    for(const[n,u,w]of F){
+      const c=[cx+n[0]*sx/2,cy+n[1]*sy/2,cz+n[2]*sz/2],hu=u.map((k,i)=>k*[sx,sy,sz][i]/2),hw=w.map((k,i)=>k*[sx,sy,sz][i]/2);
+      const p=(a,b)=>[c[0]+a*hu[0]+b*hw[0],c[1]+a*hu[1]+b*hw[1],c[2]+a*hu[2]+b*hw[2]];
+      for(const q of[p(-1,-1),p(1,-1),p(1,1),p(-1,-1),p(1,1),p(-1,1)]){P.push(...q);N.push(...n);}
+    }
+  };
+  box(0,0,0,2.2,.1,1.6);box(-.2,.09,0,.45,.08,.45);
+  for(let i=0;i<4;i++)box(.85,.12,-.45+i*.3,.2,.16,.2);
+  return[new Float32Array(P),new Float32Array(N)];
+}
+function setMesh(name,P,N){
+  const gl=V3.gl;if(!gl)return;
+  const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
+  for(let i=0;i<P.length;i+=3)for(let a=0;a<3;a++){const x=P[i+a];if(x<lo[a])lo[a]=x;if(x>hi[a])hi[a]=x;}
+  V3.center=[0,1,2].map(a=>(lo[a]+hi[a])/2);
+  V3.scale=2.2/Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2],1e-6);
+  gl.bindBuffer(gl.ARRAY_BUFFER,V3.pb);gl.bufferData(gl.ARRAY_BUFFER,P,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,V3.nb);gl.bufferData(gl.ARRAY_BUFFER,N,gl.STATIC_DRAW);
+  V3.count=P.length/3;V3.name=name;
+  try{V3.off=JSON.parse(localStorage['off:'+name]||'[0,0,0]');}catch(_){V3.off=[0,0,0];}
+  $('m3name').textContent=name;
+  $('m3stat').textContent=`${(V3.count/3).toLocaleString()} triangles`;
+}
+function draw3D(){
+  const gl=V3.gl;if(!gl)return;
+  const c=$('v3'),r=c.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(!w||!h)return;
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  gl.viewport(0,0,w,h);gl.clearColor(.043,.059,.078,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const eye=[V3.dist*Math.cos(V3.pit)*Math.sin(V3.yaw),V3.dist*Math.sin(V3.pit),V3.dist*Math.cos(V3.pit)*Math.cos(V3.yaw)];
+  const VP=mul(persp(.8,w/h,.05,60),lookAt(eye,[0,-.15,0],[0,1,0]));
+  const rad=Math.PI/180,Att=mul(rX((S.pitch||0)*rad),rZ(-(S.roll||0)*rad));
+  const lines=(buf,n,m,col,first=0)=>{gl.useProgram(V3.line);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    const a=gl.getAttribLocation(V3.line,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,0,0);
+    gl.uniformMatrix4fv(gl.getUniformLocation(V3.line,'uMVP'),false,m);gl.uniform4fv(gl.getUniformLocation(V3.line,'uC'),col);
+    gl.drawArrays(gl.LINES,first,n);};
+  gl.enable(gl.DEPTH_TEST);
+  if(V3.grid)lines(V3.gb,V3.gn,VP,[.16,.21,.27,1]);
+  if(V3.count){
+    const q=Math.PI/2,Off=mul(rZ(V3.off[2]*q),mul(rY(V3.off[1]*q),rX(V3.off[0]*q)));
+    const M=mul(Att,mul(Off,mul(sc(V3.scale),tr(-V3.center[0],-V3.center[1],-V3.center[2]))));
+    const p=V3.mesh;gl.useProgram(p);
+    const ap=gl.getAttribLocation(p,'p'),an=gl.getAttribLocation(p,'n');
+    gl.bindBuffer(gl.ARRAY_BUFFER,V3.pb);gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,V3.nb);gl.enableVertexAttribArray(an);gl.vertexAttribPointer(an,3,gl.FLOAT,false,0,0);
+    gl.uniformMatrix4fv(gl.getUniformLocation(p,'uM'),false,M);
+    gl.uniformMatrix4fv(gl.getUniformLocation(p,'uVP'),false,VP);
+    gl.uniformMatrix3fv(gl.getUniformLocation(p,'uN'),false,new Float32Array([M[0],M[1],M[2],M[4],M[5],M[6],M[8],M[9],M[10]]));
+    gl.uniform3fv(gl.getUniformLocation(p,'uCol'),V3.col);gl.uniform3fv(gl.getUniformLocation(p,'uEye'),eye);
+    gl.drawArrays(gl.TRIANGLES,0,V3.count);
+    gl.disableVertexAttribArray(an);
+  }
+  if(V3.axes){gl.disable(gl.DEPTH_TEST);const m=mul(VP,Att);
+    lines(V3.ab,2,m,[1,.36,.42,1],0);lines(V3.ab,2,m,[.24,.86,.59,1],2);lines(V3.ab,2,m,[.3,.64,1,1],4);}
+}
+
+// ---- model list: built-in board + every .obj in the chosen folder + files added one by one ----
+const BUILTIN={name:'sensor board (built-in)',builtin:true};
+let folderModels=[],extraModels=[],storedDir=null,dirListed=false;
+const fmtSize=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+function renderList(){
+  const L=$('m3list');L.textContent='';
+  const all=[BUILTIN,...folderModels,...extraModels];
+  for(const m of all){
+    const it=document.createElement('div');it.className='mitem'+(m.name===V3.name?' on':'');
+    const s=document.createElement('span');s.textContent=m.name;it.appendChild(s);
+    const z=document.createElement('small');z.textContent=m.size?fmtSize(m.size):'';it.appendChild(z);
+    it.onclick=()=>loadModel(m);L.appendChild(it);
+  }
+  if(!folderModels.length){const e=document.createElement('div');e.className='mempty';
+    e.textContent=window.showDirectoryPicker?'Open your models folder to list its .obj files here.':'Use “Add .obj file” to load a model.';L.appendChild(e);}
+}
+async function loadModel(m){
+  try{
+    if(m.builtin){const[P,N]=boardMesh();setMesh(m.name,P,N);}
+    else{$('m3stat').textContent='loading '+m.name+'…';const[P,N]=parseOBJ(await m.text());
+      if(!P.length)throw 0;setMesh(m.name,P,N);}
+    localStorage.m3model=m.name;
+  }catch(_){$('m3stat').textContent='could not read '+m.name+' (is it a valid .obj?)';}
+  renderList();
+}
+async function listDir(dir){
+  const list=[];
+  for await(const h of dir.values())
+    if(h.kind==='file'&&/\.obj$/i.test(h.name)){const f=await h.getFile();list.push({name:h.name,size:f.size,text:async()=>(await h.getFile()).text()});}
+  list.sort((a,b)=>a.name.localeCompare(b.name));
+  folderModels=list;dirListed=true;
+  $('m3folder').textContent=dir.name+'/ · '+list.length+' models';$('m3open').textContent='Change folder';
+  const last=list.find(m=>m.name===localStorage.m3model);
+  if(last)loadModel(last);else renderList();
+}
+const kv=(mode,fn)=>new Promise(res=>{try{const r=indexedDB.open('accel',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onsuccess=()=>{const t=r.result.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>res(null);};
+  r.onerror=()=>res(null);}catch(_){res(null);}});
+$('m3open').onclick=async()=>{
+  if(storedDir&&!dirListed){                                  // folder from last time: just re-allow it
+    try{if(await storedDir.requestPermission({mode:'read'})==='granted')return listDir(storedDir);}catch(_){}
+  }
+  if(window.showDirectoryPicker){
+    try{const dir=await showDirectoryPicker({id:'accel-models',mode:'read'});storedDir=dir;
+      kv('readwrite',s=>s.put(dir,'dir'));return listDir(dir);}
+    catch(e){if(e&&e.name==='AbortError')return;}
+  }
+  $('m3dir').click();                                         // fallback: classic folder upload
+};
+$('m3dir').onchange=e=>{
+  const fs=[...e.target.files].filter(f=>/\.obj$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name));
+  folderModels=fs.map(f=>({name:f.name,size:f.size,text:()=>f.text()}));
+  const top=(e.target.files[0]&&e.target.files[0].webkitRelativePath||'').split('/')[0];
+  $('m3folder').textContent=(top?top+'/ · ':'')+fs.length+' models';renderList();
+};
+$('m3file').onchange=e=>{
+  const fs=[...e.target.files];
+  for(const f of fs){extraModels=extraModels.filter(m=>m.name!==f.name);extraModels.push({name:f.name,size:f.size,text:()=>f.text()});}
+  if(fs[0])loadModel(extraModels.find(m=>m.name===fs[0].name));e.target.value='';
+};
+document.querySelectorAll('[data-ax]').forEach(b=>b.onclick=()=>{const a=+b.dataset.ax;V3.off[a]=(V3.off[a]+1)%4;localStorage['off:'+V3.name]=JSON.stringify(V3.off);});
+$('m3rst').onclick=()=>{V3.off=[0,0,0];localStorage.removeItem('off:'+V3.name);};
+$('m3axes').onchange=e=>V3.axes=e.target.checked;
+$('m3grid').onchange=e=>V3.grid=e.target.checked;
+$('m3col').oninput=e=>{const h=e.target.value;V3.col=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);localStorage.m3col=h;};
+if(localStorage.m3col){$('m3col').value=localStorage.m3col;$('m3col').oninput({target:$('m3col')});}
+if(!window.showDirectoryPicker&&!('webkitdirectory' in document.createElement('input')))$('m3open').hidden=true;
+init3D();
+loadModel(BUILTIN);
+kv('readonly',s=>s.get('dir')).then(async d=>{          // reopen last folder automatically if still allowed
+  if(!d)return;storedDir=d;
+  try{if(await d.queryPermission({mode:'read'})==='granted')return listDir(d);}catch(_){}
+  $('m3open').textContent='Reopen “'+d.name+'”';
+});
+
+// ---------- main loop ----------
+let lastTxt=0;
+function frame(now){
+  for(let i=0;i<3;i++)S.att[i]+=(S.cur[i]-S.att[i])*.15;
+  drawChart();drawAtt();draw3D();
+  if(now-lastTxt>100){lastTxt=now;updateText(now);}
+  requestAnimationFrame(frame);
+}
+$('bleBtn').onclick=connectBle;
+$('demoBtn').onclick=startDemo;
+// Served by the ESP32 over Wi-Fi -> WebSocket.  Opened as a file / elsewhere -> Bluetooth buttons.
+const onDevice=location.protocol==='http:'&&!/demo/.test(location.search);
+if(onDevice)connectWs();
+else{$('conn').hidden=false;if(/demo/.test(location.search))startDemo();}
+requestAnimationFrame(frame);
+})();
+</script>
+</body></html>

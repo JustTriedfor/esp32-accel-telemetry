@@ -1,0 +1,10 @@
+{
+	"autodeskProduct": "Fusion360",
+	"type": "script",
+	"author": "",
+	"description": {
+		"": "Builds an ESA-style CanSat (66 x 115 mm) with decks, electronics and parachute from cansat_layout.py"
+	},
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}

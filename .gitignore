@@ -1,0 +1,13 @@
+# local secrets (copy secrets.example.h -> secrets.h)
+secrets.h
+
+# build output / compiled firmware (contains the Wi-Fi password)
+firmware_bin/
+*.bin
+*.elf
+build/
+
+# local tooling
+.claude/
+__pycache__/
+*.pyc
