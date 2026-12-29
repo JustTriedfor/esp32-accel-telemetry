@@ -1,0 +1,40 @@
+name: Build firmware
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shared-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: The copied headers must stay identical
+        run: |
+          cmp airframe_node/radio_link.h ground_station/radio_link.h
+          cmp accel_web/web_page.h ground_station/web_page.h
+
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sketch: airframe_node, fqbn: 'esp32:esp32:esp32', core: 'esp32:esp32' }
+          - { sketch: ground_station, fqbn: 'esp32:esp32:esp32:PartitionScheme=huge_app', core: 'esp32:esp32' }
+          - { sketch: ground_station, fqbn: 'esp8266:esp8266:nodemcuv2', core: 'esp8266:esp8266' }
+          - { sketch: accel_web, fqbn: 'esp32:esp32:esp32:PartitionScheme=huge_app', core: 'esp32:esp32' }
+          - { sketch: accel_oled, fqbn: 'esp32:esp32:esp32', core: 'esp32:esp32' }
+          - { sketch: accel_usb, fqbn: 'esp32:esp32:esp32', core: 'esp32:esp32' }
+          - { sketch: serial_bridge, fqbn: 'esp32:esp32:esp32', core: 'esp32:esp32' }
+    env:
+      ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: https://arduino.esp8266.com/stable/package_esp8266com_index.json
+    steps:
+      - uses: actions/checkout@v5
+      - uses: arduino/setup-arduino-cli@v2
+      - run: arduino-cli core update-index && arduino-cli core install ${{ matrix.core }}
+      - run: arduino-cli lib install RF24 "Adafruit SSD1306" "Adafruit GFX Library" "ESP Async WebServer" "Async TCP" "ESP Async TCP"
+      - run: arduino-cli compile -b "${{ matrix.fqbn }}" ${{ matrix.sketch }}

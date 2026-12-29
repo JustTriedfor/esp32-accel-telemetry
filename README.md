@@ -1,4 +1,14 @@
-# Accelerometer telemetry: airframe node → nRF24 → ground station → dashboard
+# ESP32 accelerometer telemetry
+
+[![Tests](https://github.com/JustTriedfor/esp32-accel-telemetry/actions/workflows/build.yml/badge.svg)](https://github.com/JustTriedfor/esp32-accel-telemetry/actions/workflows/build.yml)
+
+Live flight telemetry for model rockets and RC aircraft. A battery-powered ESP32 in the airframe reads an accelerometer 200 times a second and radios it to a ground station, which serves a live dashboard to any phone or laptop.
+
+**[Try the dashboard](https://justtriedfor.github.io/esp32-accel-telemetry/?demo)** (demo data, no hardware needed)
+
+![The dashboard running on demo data](docs/dashboard.png)
+
+## How it fits together
 
 ```
 [LIS2DH12] → [ESP32 airframe node, battery] ~~nRF24 2.4 GHz~~> [NodeMCU ground station + OLED]
@@ -17,6 +27,7 @@
 | `accel_dashboard.html` | The dashboard, as a file for Bluetooth: open it in Chrome or Edge and click **Connect Bluetooth** (ESP32 ground station only). The same page is served at http://192.168.4.1 over Wi-Fi. Shows live charts, an attitude indicator, a 3D model view and CSV recording. |
 | `models/` | `.obj` models for the 3D view: rocket, RC plane, sensor board. Add your own here. `make_models.py` regenerates the starter models. |
 | `plot_telemetry.py` | Live plot and CSV logger for the USB serial stream (`python plot_telemetry.py COM7`). |
+| [`cansat/`](cansat/README.md) | A CanSat design around the same electronics, with a script that builds it in Fusion 360. |
 | `accel_web/`, `accel_oled/`, `accel_usb/` | Single-board versions (sensor wired straight to one ESP32), kept for bench tests. Wiring: `wiring_usb_direct.svg` |
 
 `radio_link.h` (packet format) and `web_page.h` (dashboard page) exist in more than one sketch folder. Keep the copies identical.
@@ -59,3 +70,7 @@ All data is sent in body axes: **X forward, Y right, Z up**. In the dashboard's 
 | **"nRF24 not found"** (OLED, or triple LED blink on the airframe) | SPI wiring. 3.3 V from the 3V3 pin. The 10 µF cap at the module. |
 | **NO SIGNAL** | Both boards on the same `radio_link.h`. Boards at least ~1 m apart when PA is MAX. Weak power on the nRF (the PA+LNA module needs a clean 3.3 V). |
 | **Battery shows n/a** | The divider isn't wired to IO34, or `BATT_RATIO` doesn't match your resistors. |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
